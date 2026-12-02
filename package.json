@@ -1,0 +1,67 @@
+{
+  "name": "codex-clm",
+  "version": "0.1.0",
+  "description": "Context Language Model (CLM) transparent proxy & launcher for OpenAI Codex CLI — mirrors live context to a file so Codex can natively edit, prune, and steer its own context.",
+  "author": "Kane Deng <https://github.com/KaneD985>",
+  "homepage": "https://github.com/KaneD985/codex-clm#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KaneD985/codex-clm.git"
+  },
+  "bugs": {
+    "url": "https://github.com/KaneD985/codex-clm/issues"
+  },
+  "keywords": [
+    "codex",
+    "openai-codex",
+    "codex-cli",
+    "clm",
+    "context-language-models",
+    "context-management",
+    "responses-api",
+    "proxy"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "bin": {
+    "codex-clm": "./lib/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "files": [
+    "lib",
+    "README.md",
+    "README.zh.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && chmod +x lib/cli.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "pnpm run build && pnpm run test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

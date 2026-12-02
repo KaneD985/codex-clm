@@ -1,0 +1,27 @@
+codex-clm — Attribution & Third-Party Notices
+=============================================
+
+1. Context Language Models (CLM)
+   - Paper: "Context Language Models" by Rulin Shao, Shannon Zejiang Shen,
+     Junjie Oscar Yin, Yuetai Li, Minheng Wang, Hamish Ivison, Radha Poovendran,
+     Nathan Lambert, Teng Xiao, Mike Lewis, Wen-tau Yih, Luke Zettlemoyer, and
+     Pang Wei Koh (University of Washington, Meta Superintelligence Labs, MIT,
+     Trillium Labs), arXiv:2609.37725 (September 2026).
+   - Official Repository: https://github.com/facebookresearch/context-language-models
+     (licensed under CC-BY-NC-4.0, Copyright (c) Meta Platforms, Inc. and affiliates).
+   - Relationship: `codex-clm` is an independent, clean-room TypeScript
+     implementation of the "Context as a File", edit-gating, and In-Context
+     Steering concepts from the CLM paper, engineered as a transparent OpenAI
+     Responses API proxy and CLI wrapper for OpenAI Codex. No source files from
+     `facebookresearch/context-language-models` are copied or vendored here.
+
+2. OpenAI Codex CLI
+   - Repository: https://github.com/openai/codex.
+   - Relationship: `codex-clm` interoperates with Codex via its documented
+     configuration overrides (`chatgpt_base_url`, `model_providers`,
+     `model_auto_compact_token_limit`).
+
+Disclaimer (No Official Endorsement):
+This is an independent community project maintained by Kane Deng (KaneD985).
+It is not affiliated with, sponsored by, or officially endorsed by Meta
+Platforms, Inc., the University of Washington, or OpenAI.
