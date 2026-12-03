@@ -13,6 +13,7 @@
 import http from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import zlib from 'node:zlib'
 import { SessionBudgetTracker } from './budget.js'
 import type { BudgetSnapshot } from './budget.js'
 import type { CodexClmConfig } from './config.js'
@@ -40,6 +41,7 @@ import {
   sha256Hex,
 } from './responses-types.js'
 import type { ResponseInputItem, ResponsesRequestBody } from './responses-types.js'
+import { sendUpstreamRequest } from './upstream.js'
 
 const CLM_INSTRUCTIONS_MARKER = '## Live Context Management (Codex CLM — Context as a File)'
 
@@ -57,8 +59,6 @@ const HOP_BY_HOP_REQUEST_HEADERS = new Set([
 
 const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
   'connection',
-  'content-length',
-  'content-encoding',
   'transfer-encoding',
   'keep-alive',
   'proxy-connection',
@@ -66,6 +66,19 @@ const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
   'trailer',
   'upgrade',
 ])
+
+function decodeRequestBody(rawBody: Buffer, contentEncoding: string): Buffer {
+  const enc = contentEncoding.trim().toLowerCase()
+  if (!enc || enc === 'identity') return rawBody
+  if (enc === 'gzip' || enc === 'x-gzip') return zlib.gunzipSync(rawBody)
+  if (enc === 'deflate') return zlib.inflateSync(rawBody)
+  if (enc === 'br') return zlib.brotliDecompressSync(rawBody)
+  if (enc === 'zstd') {
+    const zstdFn = (zlib as unknown as { zstdDecompressSync?: (buf: Buffer) => Buffer }).zstdDecompressSync
+    if (typeof zstdFn === 'function') return zstdFn(rawBody)
+  }
+  throw new Error(`Unsupported request content-encoding: ${enc}`)
+}
 
 export interface ProxySessionStats {
   requestsSeen: number
@@ -200,7 +213,7 @@ export class ClmProxyServer {
       void this._handleRequest(req, res).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error)
         if (this.config.verbose) {
-          process.stderr.write(`[codex-clm] proxy error: ${message}\n`)
+          process.stderr.write(`[codex-clm] proxy error (${req.method} ${req.url}): ${message}\n`)
         }
         if (!res.headersSent) {
           res.writeHead(502, { 'content-type': 'application/json' })
@@ -209,6 +222,15 @@ export class ClmProxyServer {
           res.end()
         }
       })
+    })
+
+    // Reject WebSocket upgrade attempts immediately so Codex falls back cleanly to HTTPS SSE.
+    this.server.on('upgrade', (req, socket) => {
+      if (this.config.verbose) {
+        process.stderr.write(`[codex-clm] rejecting WebSocket upgrade (${req.url}) -> HTTP SSE fallback\n`)
+      }
+      socket.write('HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n')
+      socket.destroy()
     })
 
     await new Promise<void>((resolve, reject) => {
@@ -312,8 +334,10 @@ export class ClmProxyServer {
     const method = (req.method ?? 'GET').toUpperCase()
     const rawBody = method === 'GET' || method === 'HEAD' ? undefined : await readRequestBody(req)
     const contentType = String(req.headers['content-type'] ?? '')
+    const contentEncoding = String(req.headers['content-encoding'] ?? '')
 
     let forwardBody: Buffer | undefined = rawBody
+    let bodyRewritten = false
     let activeSession: ProxySessionState | undefined
 
     if (
@@ -324,79 +348,87 @@ export class ClmProxyServer {
       && contentType.includes('application/json')
     ) {
       try {
-        const parsed = JSON.parse(rawBody.toString('utf8')) as ResponsesRequestBody
+        const decoded = decodeRequestBody(rawBody, contentEncoding)
+        const parsed = JSON.parse(decoded.toString('utf8')) as ResponsesRequestBody
         const transformed = this._processResponsesRequest(req.headers, parsed)
         activeSession = transformed.session
         forwardBody = Buffer.from(JSON.stringify(transformed.body), 'utf8')
+        bodyRewritten = true
       } catch (error: unknown) {
         if (this.config.verbose) {
-          process.stderr.write(`[codex-clm] pass-through on JSON parse/transform error: ${String(error)}\n`)
+          process.stderr.write(`[codex-clm] pass-through on JSON parse/transform error (${contentEncoding || 'plain'}): ${String(error)}\n`)
         }
       }
     }
 
     const upstreamUrl = resolveUpstreamUrl(`${pathname}${urlObj.search}`, this.config)
-    const forwardHeaders = new Headers()
+    const forwardHeaders: Record<string, string | string[]> = {}
     for (const [key, value] of Object.entries(req.headers)) {
       if (value === undefined) continue
-      if (HOP_BY_HOP_REQUEST_HEADERS.has(key.toLowerCase())) continue
-      if (Array.isArray(value)) {
-        for (const v of value) forwardHeaders.append(key, v)
-      } else {
-        forwardHeaders.set(key, value)
-      }
+      const lower = key.toLowerCase()
+      if (HOP_BY_HOP_REQUEST_HEADERS.has(lower)) continue
+      if (bodyRewritten && lower === 'content-encoding') continue
+      forwardHeaders[lower] = value
+    }
+    if (activeSession !== undefined) {
+      // Request uncompressed SSE stream on intercepted Responses requests so usage sniffing is exact.
+      forwardHeaders['accept-encoding'] = 'identity'
     }
 
-    const upstreamRes = await fetch(upstreamUrl, {
+    const upstreamRes = await sendUpstreamRequest({
+      url: upstreamUrl,
       method,
       headers: forwardHeaders,
-      body: forwardBody ? new Uint8Array(forwardBody) : undefined,
-      redirect: 'manual',
+      body: forwardBody,
     })
 
-    const outHeaders: Record<string, string | string[]> = {}
-    upstreamRes.headers.forEach((value, key) => {
-      if (HOP_BY_HOP_RESPONSE_HEADERS.has(key.toLowerCase())) return
-      outHeaders[key] = value
-    })
-    res.writeHead(upstreamRes.status, outHeaders)
-
-    if (!upstreamRes.body) {
-      res.end()
-      return
+    const statusCode = upstreamRes.statusCode ?? 502
+    if (this.config.verbose) {
+      process.stderr.write(
+        `[codex-clm] ${method} ${pathname}${bodyRewritten ? ' [CLM]' : ''} -> ${statusCode}\n`,
+      )
     }
 
-    const reader = upstreamRes.body.getReader()
+    const outHeaders: Record<string, string | string[]> = {}
+    for (const [key, value] of Object.entries(upstreamRes.headers)) {
+      if (value === undefined) continue
+      if (HOP_BY_HOP_RESPONSE_HEADERS.has(key.toLowerCase())) continue
+      outHeaders[key] = value
+    }
+    res.writeHead(statusCode, outHeaders)
+
     const decoder = new TextDecoder()
     let sseCarry = ''
 
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        if (value) {
-          res.write(Buffer.from(value))
-          if (activeSession !== undefined) {
-            const textChunk = decoder.decode(value, { stream: true })
-            const combined = sseCarry + textChunk
-            const lines = combined.split('\n')
-            sseCarry = lines.pop() ?? ''
-            for (const line of lines) {
-              const tokens = extractUsageInputTokens(line)
-              if (tokens !== null) {
-                activeSession.stats.lastProviderInputTokens = tokens
-              }
+    await new Promise<void>((resolve, reject) => {
+      upstreamRes.on('data', (chunk: Buffer) => {
+        res.write(chunk)
+        if (activeSession !== undefined) {
+          const textChunk = decoder.decode(chunk, { stream: true })
+          const combined = sseCarry + textChunk
+          const lines = combined.split('\n')
+          sseCarry = lines.pop() ?? ''
+          for (const line of lines) {
+            const tokens = extractUsageInputTokens(line)
+            if (tokens !== null) {
+              activeSession.stats.lastProviderInputTokens = tokens
             }
           }
         }
-      }
-      if (activeSession !== undefined && sseCarry.length > 0) {
-        const tokens = extractUsageInputTokens(sseCarry)
-        if (tokens !== null) activeSession.stats.lastProviderInputTokens = tokens
-      }
-    } finally {
-      res.end()
-    }
+      })
+      upstreamRes.on('end', () => {
+        if (activeSession !== undefined && sseCarry.length > 0) {
+          const tokens = extractUsageInputTokens(sseCarry)
+          if (tokens !== null) activeSession.stats.lastProviderInputTokens = tokens
+        }
+        res.end()
+        resolve()
+      })
+      upstreamRes.on('error', (err) => {
+        res.end()
+        reject(err)
+      })
+    })
   }
 
   private _processResponsesRequest(

@@ -16,4 +16,6 @@ export { ClmProxyServer, deriveSessionId } from './proxy.js';
 export type { ClmStatusResponse, ProxySessionStats } from './proxy.js';
 export { computeAnchorKeys, computeCutBalances, displayRoleOfItem, estimateItemTokens, estimateRequestTokens, estimateTextTokens, extractContentText, inferModelContextWindow, isReasoningItem, isToolCallItem, isToolOutputItem, renderItemBody, sha256Hex, stringifyOutput, } from './responses-types.js';
 export type { ResponseContentPart, ResponseInputItem, ResponsesRequestBody, } from './responses-types.js';
+export { isNoProxyHost, resolveEnvProxyUrl, sendUpstreamRequest } from './upstream.js';
+export type { UpstreamRequestOptions } from './upstream.js';
 //# sourceMappingURL=index.d.ts.map

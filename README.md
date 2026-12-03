@@ -22,7 +22,7 @@ Because Codex CLI manages its conversation state internally in Rust and resends 
 4. **Prefix-Cache & Tool-Pairing Safe**:
    - Single tool-output edits (`function_call_output`, `custom_tool_call_output`, `local_shell_call_output`) perform an in-place 1-to-1 rewrite without touching the paired call.
    - Multi-turn edits preserve untouched leading prefixes and trailing suffixes, align boundaries to `call_id` balance, and never orphan `reasoning` blocks.
-5. **Dual Auth Support**: Works out of the box with both **ChatGPT subscription logins** (`chatgpt_base_url`) and **OpenAI API Key / custom Responses API endpoints** (`model_providers`).
+5. **Dual Auth Support & Proxy-Aware Transport**: Works out of the box with both **ChatGPT subscription logins** (`model_providers` + `requires_openai_auth = true`) and **OpenAI API Key / custom Responses API endpoints** (`model_providers`), honors `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`, and handles compressed Responses requests (`zstd`/`gzip`/`br`).
 
 ---
 
@@ -105,7 +105,7 @@ codex-clm steer --clear --port 8787
 ## Security, Privacy & Platform Terms
 
 - **Local-only operation**: `codex-clm` binds to `127.0.0.1`, processes only your own local Codex traffic, and does not bypass authentication, quotas, or rate limits.
-- **Upstream platform terms**: Users are responsible for complying with OpenAI's Terms of Use and policies when routing requests through a local proxy. If you require strict enterprise/API compliance, prefer `--mode api` (`/v1/responses`) with an OpenAI API key over routing ChatGPT consumer subscription traffic (`chatgpt_base_url`).
+- **Upstream platform terms**: Users are responsible for complying with OpenAI's Terms of Use and policies when routing requests through a local proxy. If you require strict enterprise/API compliance, prefer `--mode api` (`/v1/responses`) with an OpenAI API key over routing ChatGPT consumer subscription traffic (`requires_openai_auth = true`).
 - **Workspace trust boundary**: Because the live context mirror (`.codex-clm/LIVE_CTX_<session>.txt`) is a writable file inside the workspace, use `codex-clm` only in trusted workspaces or isolated sandboxes.
 
 ## Development

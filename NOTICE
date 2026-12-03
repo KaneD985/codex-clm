@@ -18,8 +18,8 @@ codex-clm — Attribution & Third-Party Notices
 2. OpenAI Codex CLI
    - Repository: https://github.com/openai/codex.
    - Relationship: `codex-clm` interoperates with Codex via its documented
-     configuration overrides (`chatgpt_base_url`, `model_providers`,
-     `model_auto_compact_token_limit`).
+     configuration overrides (`model_provider`, `model_providers`,
+     `requires_openai_auth`, `model_auto_compact_token_limit`).
 
 Disclaimer (No Official Endorsement):
 This is an independent, unofficial community project maintained by Kane Deng

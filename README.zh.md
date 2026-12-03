@@ -22,7 +22,7 @@
 4. **前缀缓存与工具配对安全**：
    - 单个工具输出（`function_call_output`、`custom_tool_call_output`、`local_shell_call_output`）改写走 1-to-1 原地替换，不触碰配对的 tool call；
    - 跨轮次改写保留最长未改前缀与后缀（最大化命中 Prompt Caching），自动对齐 `call_id` 配对边界，不留孤立 `reasoning` 块。
-5. **双认证模式全兼容**：同时支持 **ChatGPT 订阅账号登录**（`chatgpt_base_url`）与 **OpenAI API Key / 自定义网关**（`model_providers`）。
+5. **双认证模式 & 系统代理全兼容**：同时支持 **ChatGPT 订阅账号登录**（`model_providers` + `requires_openai_auth = true`）与 **OpenAI API Key / 自定义网关**，原生支持 `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY` 与请求体压缩（`zstd`/`gzip`/`br`）。
 
 ---
 
@@ -86,7 +86,7 @@ codex-clm steer --clear --port 8787
 ## 安全边界与平台条款说明
 
 - **纯本地运行**：`codex-clm` 仅监听本机 `127.0.0.1`，仅处理用户自己的 Codex 请求，不绕过任何身份认证、配额或速率限制。
-- **平台使用条款**：使用本地代理转发请求时，请自行遵守 OpenAI 的相关服务条款。若对合规性有严格要求，建议优先使用 `--mode api`（OpenAI API Key / `/v1/responses`）模式，谨慎使用 ChatGPT 消费级订阅通道（`chatgpt_base_url`）。
+- **平台使用条款**：使用本地代理转发请求时，请自行遵守 OpenAI 的相关服务条款。若对合规性有严格要求，建议优先使用 `--mode api`（OpenAI API Key / `/v1/responses`）模式，谨慎使用 ChatGPT 消费级订阅通道（`requires_openai_auth = true`）。
 - **工作区信任边界**：实时上下文镜像文件（`.codex-clm/LIVE_CTX_<session>.txt`）位于工作区目录内，请仅在受信任的工作区或隔离沙箱环境中使用。
 
 ## 本地开发与验证

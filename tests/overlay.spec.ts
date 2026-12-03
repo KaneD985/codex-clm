@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   SessionBudgetTracker,
@@ -5,11 +8,16 @@ import {
   computeAnchorKeys,
   computeCutBalances,
   evaluateEditGate,
+  isNoProxyHost,
   parseEditedMirror,
   planOverlaySync,
   projectInputWithOverlays,
+  readMirrorFile,
   renderEditableMirror,
   resolveConfig,
+  resolveEnvProxyUrl,
+  resolveMirrorLocation,
+  writeMirrorFile,
 } from '../src/index.js'
 import type { OverlayRule, ResponseInputItem } from '../src/index.js'
 import { buildCodexLaunchArgs, parseCliArgs } from '../src/cli.js'
@@ -212,7 +220,9 @@ describe('Overlay projection engine', () => {
       disableAutoCompact: true,
       passthroughArgs: ['exec', 'hi'],
     })
-    expect(chatgptArgs).toContain('chatgpt_base_url="http://127.0.0.1:8787/backend-api"')
+    expect(chatgptArgs).toContain('model_provider="clm_proxy"')
+    expect(chatgptArgs).toContain('model_providers.clm_proxy.base_url="http://127.0.0.1:8787/backend-api/codex"')
+    expect(chatgptArgs).toContain('model_providers.clm_proxy.requires_openai_auth=true')
     expect(chatgptArgs).toContain('model_auto_compact_token_limit=99999999')
 
     const apiArgs = buildCodexLaunchArgs({
@@ -224,5 +234,35 @@ describe('Overlay projection engine', () => {
     expect(apiArgs).toContain('model_provider="clm_proxy"')
     expect(apiArgs).toContain('model_providers.clm_proxy.base_url="http://127.0.0.1:8787/v1"')
     expect(apiArgs).toContain('model_providers.clm_proxy.wire_api="responses"')
+  })
+
+  it('resolves env proxy rules with NO_PROXY and rejects symlink mirror targets', () => {
+    expect(isNoProxyHost('127.0.0.1', 'localhost,127.0.0.1,::1')).toBe(true)
+    expect(isNoProxyHost('chatgpt.com', 'localhost,127.0.0.1,::1')).toBe(false)
+    expect(isNoProxyHost('api.example.com', '.example.com')).toBe(true)
+
+    const env = {
+      HTTPS_PROXY: 'http://127.0.0.1:7892',
+      NO_PROXY: 'localhost,127.0.0.1',
+    }
+    expect(resolveEnvProxyUrl(new URL('https://chatgpt.com/backend-api/codex/responses'), env)?.href)
+      .toBe('http://127.0.0.1:7892/')
+    expect(resolveEnvProxyUrl(new URL('http://127.0.0.1:8787/v1/responses'), env)).toBeNull()
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-clm-mirror-test-'))
+    try {
+      const loc = resolveMirrorLocation(tmpDir, '.codex-clm', 'symtest')
+      writeMirrorFile(loc, 'safe content')
+      expect(readMirrorFile(loc)?.text).toBe('safe content')
+
+      // Replace mirror with a symlink and ensure readMirrorFile refuses to follow it.
+      const secretFile = path.join(tmpDir, 'secret.txt')
+      fs.writeFileSync(secretFile, 'top-secret', 'utf8')
+      fs.unlinkSync(loc.absolutePath)
+      fs.symlinkSync(secretFile, loc.absolutePath)
+      expect(readMirrorFile(loc)).toBeNull()
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
   })
 })

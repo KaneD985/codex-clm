@@ -60,3 +60,5 @@ export type {
   ResponseInputItem,
   ResponsesRequestBody,
 } from './responses-types.js'
+export { isNoProxyHost, resolveEnvProxyUrl, sendUpstreamRequest } from './upstream.js'
+export type { UpstreamRequestOptions } from './upstream.js'
