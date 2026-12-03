@@ -1,7 +1,7 @@
 {
   "name": "codex-clm",
   "version": "0.1.0",
-  "description": "Context Language Model (CLM) transparent proxy & launcher for OpenAI Codex CLI — mirrors live context to a file so Codex can natively edit, prune, and steer its own context.",
+  "description": "Unofficial Context Language Model (CLM) transparent proxy & launcher for OpenAI Codex CLI — mirrors live context to a file so Codex can natively edit, prune, and steer its own context.",
   "author": "Kane Deng <https://github.com/KaneD985>",
   "homepage": "https://github.com/KaneD985/codex-clm#readme",
   "repository": {

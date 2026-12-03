@@ -1,6 +1,6 @@
 # codex-clm
 
-面向 [OpenAI Codex CLI](https://github.com/openai/codex) 与 Codex Desktop 的 **Context Language Model (CLM)** 本地透明代理与一键启动工具。
+非官方社区维护的 **Context Language Model (CLM)** 本地透明代理与一键启动工具，适配 [OpenAI Codex CLI](https://github.com/openai/codex) 与 Codex Desktop。
 
 [English](./README.md)
 
@@ -30,10 +30,11 @@
 
 要求 **Node.js >= 22** 以及已安装的 `codex` CLI。
 
-### 1. 本地链接为全局命令
+### 1. 安装并链接为全局命令
 
 ```bash
-cd /Users/kaned/.gemini/antigravity/scratch/codex-clm
+git clone https://github.com/KaneD985/codex-clm.git
+cd codex-clm
 npm link   # 全局注册 `codex-clm` 命令（仓库自带预编译 lib/）
 ```
 
@@ -81,6 +82,12 @@ codex-clm steer --clear --port 8787
 ```
 
 ---
+
+## 安全边界与平台条款说明
+
+- **纯本地运行**：`codex-clm` 仅监听本机 `127.0.0.1`，仅处理用户自己的 Codex 请求，不绕过任何身份认证、配额或速率限制。
+- **平台使用条款**：使用本地代理转发请求时，请自行遵守 OpenAI 的相关服务条款。若对合规性有严格要求，建议优先使用 `--mode api`（OpenAI API Key / `/v1/responses`）模式，谨慎使用 ChatGPT 消费级订阅通道（`chatgpt_base_url`）。
+- **工作区信任边界**：实时上下文镜像文件（`.codex-clm/LIVE_CTX_<session>.txt`）位于工作区目录内，请仅在受信任的工作区或隔离沙箱环境中使用。
 
 ## 本地开发与验证
 

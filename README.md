@@ -1,6 +1,6 @@
 # codex-clm
 
-**Context Language Model (CLM)** transparent proxy & launcher for [OpenAI Codex CLI](https://github.com/openai/codex) and Codex Desktop.
+Unofficial, community-maintained **Context Language Model (CLM)** transparent proxy & launcher for [OpenAI Codex CLI](https://github.com/openai/codex) and Codex Desktop.
 
 [中文文档](./README.zh.md)
 
@@ -101,6 +101,12 @@ codex-clm steer --clear --port 8787
 | `--verbose` | `false` | Log sync events to stderr |
 
 ---
+
+## Security, Privacy & Platform Terms
+
+- **Local-only operation**: `codex-clm` binds to `127.0.0.1`, processes only your own local Codex traffic, and does not bypass authentication, quotas, or rate limits.
+- **Upstream platform terms**: Users are responsible for complying with OpenAI's Terms of Use and policies when routing requests through a local proxy. If you require strict enterprise/API compliance, prefer `--mode api` (`/v1/responses`) with an OpenAI API key over routing ChatGPT consumer subscription traffic (`chatgpt_base_url`).
+- **Workspace trust boundary**: Because the live context mirror (`.codex-clm/LIVE_CTX_<session>.txt`) is a writable file inside the workspace, use `codex-clm` only in trusted workspaces or isolated sandboxes.
 
 ## Development
 
