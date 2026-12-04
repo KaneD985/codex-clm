@@ -37,7 +37,9 @@ export type {
   RenderedTurn,
 } from './overlay-engine.js'
 export { buildCodexClmInstructions } from './prompt.js'
-export { ClmProxyServer, deriveSessionId } from './proxy.js'
+export { CLM_MCP_TOOLS, executeClmMcpTool, handleMcpMessage, startMcpStdioServer } from './mcp.js'
+export type { McpServerOptions } from './mcp.js'
+export { ClmProxyServer, deriveSessionId, extractWorkspaceFromInput } from './proxy.js'
 export type { ClmStatusResponse, ProxySessionStats } from './proxy.js'
 export {
   computeAnchorKeys,

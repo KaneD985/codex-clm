@@ -1,0 +1,20 @@
+{
+  "name": "codex-clm",
+  "interface": {
+    "displayName": "Codex CLM"
+  },
+  "plugins": [
+    {
+      "name": "codex-clm",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex-clm"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

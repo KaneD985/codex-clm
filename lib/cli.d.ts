@@ -5,7 +5,7 @@
  */
 import type { CodexClmConfig, ProxyAuthMode } from './config.js';
 export interface ParsedCliArgs {
-    readonly subcommand: 'wrap' | 'proxy' | 'status' | 'steer' | 'print-config' | 'help';
+    readonly subcommand: 'wrap' | 'proxy' | 'status' | 'steer' | 'print-config' | 'mcp' | 'help';
     readonly clmOverrides: Partial<CodexClmConfig>;
     readonly codexArgs: string[];
     readonly steerText: string;

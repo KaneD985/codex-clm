@@ -60,7 +60,8 @@ codex-clm --budget 64000 -- exec "排查单测失败原因"
 
 ```bash
 # 终端 1：在 127.0.0.1:8787 启动双模常驻代理
-codex-clm proxy --port 8787 --budget 128000 --workspace /path/to/your/project
+# （不传 --workspace 时，代理会自动从每个对话的 <environment_context><cwd> 识别对应项目目录，一个代理支持桌面端多项目！）
+codex-clm proxy --port 8787 --budget 128000
 
 # 打印可直接粘贴进 ~/.codex/config.toml 的配置段：
 codex-clm print-config --mode chatgpt --port 8787
@@ -68,7 +69,19 @@ codex-clm print-config --mode chatgpt --port 8787
 codex-clm print-config --mode api --port 8787
 ```
 
-### 4. 在另一个终端随时查看状态 & 热更新 Steering 策略
+### 4. 通过私有 Git 插件市场安装 Codex Companion 插件（Skill + MCP）
+
+本仓库内置标准 Codex 插件市场索引（`.agents/plugins/marketplace.json`），内含 `clm-context` 技能与零依赖 MCP 工具（`clm_status`、`clm_steer`、`clm_reset`、`clm_setup_guide`）：
+
+```bash
+# 添加你的私有 GitHub 仓库（或本地路径）作为 Codex 自定义插件市场
+codex plugin marketplace add https://github.com/KaneD985/codex-clm
+
+# 安装插件
+codex plugin add codex-clm@codex-clm
+```
+
+### 5. 在另一个终端随时查看状态 & 热更新 Steering 策略
 
 ```bash
 # 查看活跃会话、镜像文件路径、真实 token 用量与累计节省

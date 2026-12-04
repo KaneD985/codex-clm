@@ -16,6 +16,8 @@ export interface CodexClmConfig {
     readonly apiUpstream: string;
     /** Workspace root directory where the mirror folder lives. */
     readonly workspaceDir: string;
+    /** True when `workspaceDir` was explicitly pinned (disables per-session `<cwd>` auto-detection). */
+    readonly explicitWorkspace: boolean;
     /** Mirror directory relative to `workspaceDir` (or absolute). Default: `.codex-clm`. */
     readonly mirrorDir: string;
     /** Keep leading system/developer messages and the initial user task outside the editable mirror. */

@@ -1,0 +1,39 @@
+{
+  "name": "codex-clm",
+  "version": "0.1.0",
+  "description": "Unofficial Context Language Model (CLM) companion plugin for Codex — Context-as-a-File workflow skill and live control-plane MCP tools for the local codex-clm proxy.",
+  "author": {
+    "name": "Kane Deng",
+    "url": "https://github.com/KaneD985"
+  },
+  "homepage": "https://github.com/KaneD985/codex-clm",
+  "repository": "https://github.com/KaneD985/codex-clm",
+  "license": "MIT",
+  "keywords": [
+    "codex",
+    "clm",
+    "context-language-models",
+    "context-management",
+    "compaction",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Codex CLM",
+    "shortDescription": "Context-as-a-File workflow skill & live proxy controls",
+    "longDescription": "Companion Codex plugin for codex-clm (Context Language Models). Provides a cache-aware Context-as-a-File skill and local MCP tools (clm_status, clm_steer, clm_reset, clm_setup_guide) to inspect token savings and steer the local codex-clm proxy in real time.",
+    "developerName": "Kane Deng",
+    "category": "Developer Tools",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://github.com/KaneD985/codex-clm",
+    "brandColor": "#0F766E",
+    "defaultPrompt": [
+      "Check my current CLM proxy status and token savings",
+      "Compact stale tool outputs in LIVE_CTX using cache-aware CLM editing",
+      "Show me how to enable codex-clm for Codex Desktop"
+    ],
+    "composerIcon": "./assets/icon.svg",
+    "logo": "./assets/icon.svg"
+  }
+}

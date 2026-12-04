@@ -11,6 +11,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveConfig } from './config.js'
 import type { CodexClmConfig, EditGateMode, ProxyAuthMode } from './config.js'
+import { startMcpStdioServer } from './mcp.js'
 import { ClmProxyServer } from './proxy.js'
 import type { ClmStatusResponse } from './proxy.js'
 
@@ -23,6 +24,7 @@ Usage:
   codex-clm steer <instruction> [--port <port>]    Update In-Context Steering policy on a running proxy
   codex-clm steer --clear [--port <port>]          Clear the steering policy on a running proxy
   codex-clm print-config [--mode chatgpt|api]      Print ~/.codex/config.toml snippet for proxy mode
+  codex-clm mcp [--port <port>] [--host <host>]    Run the zero-dependency stdio MCP control server
 
 CLM Options:
   --mode <auto|chatgpt|api>     Upstream auth mode (default: auto)
@@ -43,7 +45,7 @@ CLM Options:
 `
 
 export interface ParsedCliArgs {
-  readonly subcommand: 'wrap' | 'proxy' | 'status' | 'steer' | 'print-config' | 'help'
+  readonly subcommand: 'wrap' | 'proxy' | 'status' | 'steer' | 'print-config' | 'mcp' | 'help'
   readonly clmOverrides: Partial<CodexClmConfig>
   readonly codexArgs: string[]
   readonly steerText: string
@@ -56,7 +58,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   let startIndex = 0
   const first = argv[0]
 
-  if (first === 'proxy' || first === 'status' || first === 'steer' || first === 'print-config') {
+  if (first === 'proxy' || first === 'status' || first === 'steer' || first === 'print-config' || first === 'mcp') {
     subcommand = first
     startIndex = 1
   } else if (first === 'help' || first === '--help' || first === '-h') {
@@ -122,6 +124,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
         break
       case '--workspace':
         overrides.workspaceDir = path.resolve(next())
+        overrides.explicitWorkspace = true
         break
       case '--port':
         overrides.port = Number(next())
@@ -326,6 +329,12 @@ async function main(): Promise<void> {
     const cfg = resolveConfig({ port: 8787, ...parsed.clmOverrides })
     const authMode = resolveEffectiveAuthMode(cfg.mode, parsed.explicitApiUpstream)
     console.log(formatConfigSnippet(authMode, cfg.host, cfg.port))
+    return
+  }
+
+  if (parsed.subcommand === 'mcp') {
+    const cfg = resolveConfig({ port: 8787, ...parsed.clmOverrides })
+    startMcpStdioServer({ defaultHost: cfg.host, defaultPort: cfg.port })
     return
   }
 

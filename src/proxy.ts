@@ -10,7 +10,9 @@
  * `/__clm/reset`) allow live inspection and In-Context Steering from any terminal.
  */
 
+import fs from 'node:fs'
 import http from 'node:http'
+import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import zlib from 'node:zlib'
@@ -188,6 +190,30 @@ function extractUsageInputTokens(payloadText: string): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 
+/**
+ * Extract the workspace directory from Codex's `<environment_context><cwd>...</cwd>` block.
+ * Allows a single persistent `codex-clm proxy` daemon to serve multiple projects in Codex Desktop.
+ */
+export function extractWorkspaceFromInput(items: readonly ResponseInputItem[]): string | undefined {
+  const limit = Math.min(items.length, 10)
+  for (let i = 0; i < limit; i += 1) {
+    const item = items[i]
+    if (!item || item.type !== 'message') continue
+    const text = extractContentText(item.content)
+    if (!text.includes('<environment_context>')) continue
+    const match = /<cwd>\s*([^<\r\n]+?)\s*<\/cwd>/.exec(text)
+    if (!match) continue
+    const candidate = match[1]!.trim()
+    if (!path.isAbsolute(candidate)) continue
+    try {
+      if (fs.statSync(candidate).isDirectory()) return candidate
+    } catch {
+      // Ignore unreachable or nonexistent paths.
+    }
+  }
+  return undefined
+}
+
 export class ClmProxyServer {
   private server: http.Server | null = null
   private listeningPort = 0
@@ -292,11 +318,14 @@ export class ClmProxyServer {
     }
   }
 
-  private _getOrCreateSession(sessionId: string): ProxySessionState {
+  private _getOrCreateSession(sessionId: string, detectedWorkspace?: string): ProxySessionState {
     let state = this.sessions.get(sessionId)
     if (state !== undefined) return state
 
-    const location = resolveMirrorLocation(this.config.workspaceDir, this.config.mirrorDir, sessionId)
+    const effectiveWorkspace = !this.config.explicitWorkspace && detectedWorkspace
+      ? detectedWorkspace
+      : this.config.workspaceDir
+    const location = resolveMirrorLocation(effectiveWorkspace, this.config.mirrorDir, sessionId)
     const persisted = this.config.persistOverlays ? loadPersistedOverlays(location) : []
     state = {
       sessionId,
@@ -435,16 +464,17 @@ export class ClmProxyServer {
     headers: IncomingMessage['headers'],
     body: ResponsesRequestBody,
   ): { readonly body: ResponsesRequestBody; readonly session: ProxySessionState } {
-    const sessionId = deriveSessionId(headers, body)
-    const state = this._getOrCreateSession(sessionId)
-    state.stats.requestsSeen += 1
-    state.lastModel = body.model
-
     const rawItems: ResponseInputItem[] = Array.isArray(body.input)
       ? body.input
       : typeof body.input === 'string'
         ? [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: body.input }] }]
         : []
+
+    const sessionId = deriveSessionId(headers, body)
+    const detectedWorkspace = this.config.explicitWorkspace ? undefined : extractWorkspaceFromInput(rawItems)
+    const state = this._getOrCreateSession(sessionId, detectedWorkspace)
+    state.stats.requestsSeen += 1
+    state.lastModel = body.model
 
     // 1. Replay prior overlays onto Codex's resent full input array.
     let projectedItems = projectInputWithOverlays(rawItems, state.overlays)

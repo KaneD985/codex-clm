@@ -60,7 +60,8 @@ codex-clm --budget 64000 -- exec "Investigate failing tests"
 
 ```bash
 # Terminal 1: start persistent dual-mode proxy on 127.0.0.1:8787
-codex-clm proxy --port 8787 --budget 128000 --workspace /path/to/your/project
+# (Automatically detects each Codex conversation's workspace from <environment_context><cwd>!)
+codex-clm proxy --port 8787 --budget 128000
 
 # Print the exact ~/.codex/config.toml snippet to paste:
 codex-clm print-config --mode chatgpt --port 8787
@@ -68,7 +69,19 @@ codex-clm print-config --mode chatgpt --port 8787
 codex-clm print-config --mode api --port 8787
 ```
 
-### 4. Inspect & Steer Live Sessions from Another Terminal
+### 4. Install as a Private Codex Plugin Marketplace (Optional Companion Plugin)
+
+This repository includes a standard Codex plugin marketplace catalog (`.agents/plugins/marketplace.json`) bundling the `clm-context` skill and zero-dependency MCP tools (`clm_status`, `clm_steer`, `clm_reset`, `clm_setup_guide`):
+
+```bash
+# Add your private GitHub repository (or local clone path) as a Codex marketplace
+codex plugin marketplace add https://github.com/KaneD985/codex-clm
+
+# Install the companion plugin
+codex plugin add codex-clm@codex-clm
+```
+
+### 5. Inspect & Steer Live Sessions from Another Terminal
 
 ```bash
 # View active mirror files, token usage, and total tokens saved

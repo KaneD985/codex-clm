@@ -18,6 +18,8 @@ export interface CodexClmConfig {
   readonly apiUpstream: string
   /** Workspace root directory where the mirror folder lives. */
   readonly workspaceDir: string
+  /** True when `workspaceDir` was explicitly pinned (disables per-session `<cwd>` auto-detection). */
+  readonly explicitWorkspace: boolean
   /** Mirror directory relative to `workspaceDir` (or absolute). Default: `.codex-clm`. */
   readonly mirrorDir: string
   /** Keep leading system/developer messages and the initial user task outside the editable mirror. */
@@ -53,6 +55,7 @@ export const DEFAULT_CONFIG: CodexClmConfig = Object.freeze({
   chatgptUpstream: 'https://chatgpt.com',
   apiUpstream: 'https://api.openai.com',
   workspaceDir: process.cwd(),
+  explicitWorkspace: false,
   mirrorDir: '.codex-clm',
   protectInitialUser: true,
   editGate: 'fit',
@@ -104,6 +107,7 @@ export function resolveConfig(overrides: Partial<CodexClmConfig> = {}): CodexClm
     chatgptUpstream,
     apiUpstream,
     workspaceDir: overrides.workspaceDir ?? DEFAULT_CONFIG.workspaceDir,
+    explicitWorkspace: overrides.explicitWorkspace ?? false,
     mirrorDir: (overrides.mirrorDir ?? process.env.CODEX_CLM_MIRROR_DIR ?? DEFAULT_CONFIG.mirrorDir).trim() || '.codex-clm',
     protectInitialUser: overrides.protectInitialUser ?? DEFAULT_CONFIG.protectInitialUser,
     editGate,

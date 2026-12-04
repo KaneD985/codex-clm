@@ -12,7 +12,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { BudgetSnapshot } from './budget.js';
 import type { CodexClmConfig } from './config.js';
-import type { ResponsesRequestBody } from './responses-types.js';
+import type { ResponseInputItem, ResponsesRequestBody } from './responses-types.js';
 export interface ProxySessionStats {
     requestsSeen: number;
     editsApplied: number;
@@ -40,6 +40,11 @@ export interface ClmStatusResponse {
 }
 /** Derive a stable per-conversation session ID from Codex headers, cache key, or first user message. */
 export declare function deriveSessionId(headers: IncomingMessage['headers'], body: ResponsesRequestBody): string;
+/**
+ * Extract the workspace directory from Codex's `<environment_context><cwd>...</cwd>` block.
+ * Allows a single persistent `codex-clm proxy` daemon to serve multiple projects in Codex Desktop.
+ */
+export declare function extractWorkspaceFromInput(items: readonly ResponseInputItem[]): string | undefined;
 export declare class ClmProxyServer {
     readonly config: CodexClmConfig;
     private server;

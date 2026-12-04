@@ -36,6 +36,8 @@
   },
   "files": [
     "lib",
+    ".agents",
+    "plugins",
     "README.md",
     "README.zh.md",
     "LICENSE",

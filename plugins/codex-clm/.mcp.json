@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "codex-clm": {
+      "command": "node",
+      "args": ["./mcp/server.mjs"],
+      "cwd": "."
+    }
+  }
+}
