@@ -533,24 +533,38 @@ export class ClmProxyServer {
     }
     state.snapshot = nextSnapshot
 
-    // 4. Inject CLM instructions into `body.instructions` (idempotently).
+    // 4. Build static CLM instructions and inject into `body.input` (leaving `body.instructions` byte-for-byte untouched).
     const clmInstructions = buildCodexClmInstructions({
       mirrorDisplayPath: state.location.displayPath,
       effectiveBudgetTokens: effectiveLimit,
       config: this.config,
-      runtimeSteering: state.steeringOverride ?? this.globalSteeringOverride,
     })
     const nextBody: ResponsesRequestBody = { ...body }
-    if (typeof nextBody.instructions === 'string' && nextBody.instructions.length > 0) {
-      if (!nextBody.instructions.includes(CLM_INSTRUCTIONS_MARKER)) {
-        nextBody.instructions = `${nextBody.instructions}\n\n${clmInstructions}`
+
+    const alreadyHasClmPrompt = projectedItems.some(
+      it => it.type === 'message' && extractContentText(it.content).includes(CLM_INSTRUCTIONS_MARKER),
+    )
+    const outboundItems: ResponseInputItem[] = [...projectedItems]
+    if (!alreadyHasClmPrompt) {
+      // Insert after leading system/developer messages to maximize prefix KV cache stability.
+      let insertIdx = 0
+      while (insertIdx < outboundItems.length) {
+        const role = outboundItems[insertIdx]?.role?.toLowerCase()
+        if (role === 'system' || role === 'developer') {
+          insertIdx += 1
+        } else {
+          break
+        }
       }
-    } else {
-      nextBody.instructions = clmInstructions
+      outboundItems.splice(insertIdx, 0, {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text: clmInstructions }],
+      })
     }
 
-    // 5. Evaluate token usage & build transient feedback/gauge notice.
-    const estimatedTokens = estimateRequestTokens(projectedItems, nextBody.instructions)
+    // 5. Evaluate token usage & build transient feedback/gauge/steering tail notice.
+    const estimatedTokens = estimateRequestTokens(outboundItems, nextBody.instructions)
     state.stats.lastEstimatedTokens = estimatedTokens
     const { snapshot: budgetSnap, gauge, nudge } = state.budget.evaluate(
       estimatedTokens,
@@ -562,12 +576,15 @@ export class ClmProxyServer {
 
     const noticeLines: string[] = []
     if (editNote) noticeLines.push(editNote)
+    const dynamicSteering = (state.steeringOverride ?? this.globalSteeringOverride)?.trim()
+    if (dynamicSteering && dynamicSteering !== this.config.steeringInstruction) {
+      noticeLines.push(`[CLM STEERING POLICY] ${dynamicSteering}`)
+    }
     if (this.config.showContextGauge && nextSnapshot.turns.length > 0) {
       noticeLines.push(gauge)
     }
     if (nudge) noticeLines.push(nudge)
 
-    const outboundItems: ResponseInputItem[] = [...projectedItems]
     if (noticeLines.length > 0) {
       outboundItems.push({
         type: 'message',

@@ -116,13 +116,14 @@ describe('ClmProxyServer end-to-end HTTP + SSE flow', () => {
     const sse1 = await r1.text()
     expect(sse1).toContain('response.completed')
 
-    // Verify auth headers passed through & CLM instructions injected.
+    // Verify auth headers passed through, `instructions` stayed untouched, and CLM protocol was injected into `input`.
     const cap1 = upstream.captured[0]!
     expect(cap1.headers['authorization']).toBe('Bearer test-oauth-token')
     expect(cap1.headers['chatgpt-account-id']).toBe('acct_123')
     const req1 = cap1.body as ResponsesRequestBody
-    expect(req1.instructions).toContain('You are Codex.')
-    expect(req1.instructions).toContain('.codex-clm/LIVE_CTX_sess_alpha.txt')
+    expect(req1.instructions).toBe('You are Codex.')
+    const items1 = req1.input as ResponseInputItem[]
+    expect(JSON.stringify(items1[0])).toContain('.codex-clm/LIVE_CTX_sess_alpha.txt')
 
     // Mirror file and .gitignore must exist on disk now.
     const mirrorPath = path.join(tmp, '.codex-clm', 'LIVE_CTX_sess_alpha.txt')
@@ -161,9 +162,11 @@ describe('ClmProxyServer end-to-end HTTP + SSE flow', () => {
     await r2.text()
 
     const req2 = upstream.captured[1]!.body as ResponsesRequestBody
+    expect(req2.instructions).toBe('You are Codex.')
     expect(req2.previous_response_id).toBeUndefined() // stripped once overlay rewrote history!
     const items2 = req2.input as ResponseInputItem[]
-    expect(items2[2]?.output).toBe('[trimmed heap.log: leak pinpointed at cache.ts:91]')
+    expect(items2.find(it => it.call_id === 'call_1' && it.type === 'function_call_output')?.output)
+      .toBe('[trimmed heap.log: leak pinpointed at cache.ts:91]')
     // Final synthetic notice confirms the edit was synced.
     const lastNotice2 = JSON.stringify(items2.at(-1))
     expect(lastNotice2).toContain('Edit synced')
@@ -189,7 +192,8 @@ describe('ClmProxyServer end-to-end HTTP + SSE flow', () => {
 
     const req3 = upstream.captured[2]!.body as ResponsesRequestBody
     const items3 = req3.input as ResponseInputItem[]
-    expect(items3[2]?.output).toBe('[trimmed heap.log: leak pinpointed at cache.ts:91]')
+    expect(items3.find(it => it.call_id === 'call_1' && it.type === 'function_call_output')?.output)
+      .toBe('[trimmed heap.log: leak pinpointed at cache.ts:91]')
     expect(items3.some(it => it.call_id === 'call_3' && it.output === 'all tests passed')).toBe(true)
 
     // Control plane: verify live status & dynamic In-Context Steering update.
@@ -206,7 +210,7 @@ describe('ClmProxyServer end-to-end HTTP + SSE flow', () => {
     })
     expect(steerRes.status).toBe(200)
 
-    // Turn 4: verify new steering instruction appears in upstream `instructions`.
+    // Turn 4: verify new steering instruction appears in tail notice while `instructions` stays untouched.
     await fetch(`${baseUrl}/v1/responses`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', session_id: 'sess_alpha' },
@@ -217,7 +221,9 @@ describe('ClmProxyServer end-to-end HTTP + SSE flow', () => {
       } satisfies ResponsesRequestBody),
     }).then(r => r.text())
     const req4 = upstream.captured[3]!.body as ResponsesRequestBody
-    expect(req4.instructions).toContain('Compact after every finished subtask.')
+    expect(req4.instructions).toBe('You are Codex.')
+    const items4 = req4.input as ResponseInputItem[]
+    expect(JSON.stringify(items4.at(-1))).toContain('Compact after every finished subtask.')
 
     // Non-responses endpoint passes through untouched.
     const modelsRes = await fetch(`${baseUrl}/v1/models`)
